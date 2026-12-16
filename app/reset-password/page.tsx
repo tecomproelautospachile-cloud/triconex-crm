@@ -15,7 +15,7 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const check = () => setRecovery(window.location.hash.includes("access_token") || window.location.search.includes("code="));
+    const check = () => { const url = new URL(window.location.href); const hash = new URLSearchParams(url.hash.replace(/^#/, "")); setRecovery(hash.has("access_token") || hash.get("type") === "recovery" || url.searchParams.has("code") || url.searchParams.get("type") === "recovery"); };
     check();
     const supabase = createClient();
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
@@ -28,7 +28,7 @@ export default function ResetPasswordPage() {
     event.preventDefault(); setError(""); setMessage(""); setLoading(true);
     const supabase = createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: "https://triconex-l53c6ajwy-tecomproelautospachile-9245.vercel.app/reset-password",
     });
     setLoading(false);
     if (error) { setError("No se pudo enviar el correo. Intenta nuevamente."); return; }
