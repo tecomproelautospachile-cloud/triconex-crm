@@ -1,20 +1,42 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
+  const [recovery, setRecovery] = useState(false);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    const check = () => setRecovery(window.location.hash.includes("access_token") || window.location.search.includes("code="));
+    check();
+    const supabase = createClient();
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  async function requestReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setMessage(""); setLoading(true);
+    const supabase = createClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setLoading(false);
+    if (error) { setError("No se pudo enviar el correo. Intenta nuevamente."); return; }
+    setMessage("Si el correo corresponde a una cuenta, recibirás un enlace para crear una nueva contraseña.");
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(""); setMessage("");
+    event.preventDefault(); setError(""); setMessage("");
     if (password.length < 10) { setError("La contraseña debe tener al menos 10 caracteres."); return; }
     if (password !== confirm) { setError("Las contraseñas no coinciden."); return; }
     setLoading(true);
@@ -27,7 +49,15 @@ export default function ResetPasswordPage() {
   }
 
   return <main className="flex min-h-screen items-center justify-center bg-[#070b14] p-6 text-white">
-    <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-blue-900/40 bg-[#101827] p-8 shadow-2xl">
+    {!recovery ? <form onSubmit={requestReset} className="w-full max-w-md rounded-2xl border border-blue-900/40 bg-[#101827] p-8 shadow-2xl">
+      <h1 className="text-center text-2xl font-bold tracking-widest">TRICONEX</h1>
+      <p className="mb-8 mt-2 text-center text-sm text-slate-400">Recuperar acceso</p>
+      <label className="mb-2 block text-sm text-slate-300">Correo del administrador</label>
+      <input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mb-5 w-full rounded-lg border border-slate-700 bg-[#080e19] p-3 text-white" />
+      {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
+      {message && <p role="status" className="mb-4 text-sm text-emerald-300">{message}</p>}
+      <button disabled={loading} className="w-full rounded-lg bg-blue-600 p-3 font-semibold disabled:opacity-50">{loading?"Enviando…":"Enviar enlace de recuperación"}</button>
+    </form> : <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-blue-900/40 bg-[#101827] p-8 shadow-2xl">
       <h1 className="text-center text-2xl font-bold tracking-widest">TRICONEX</h1>
       <p className="mb-8 mt-2 text-center text-sm text-slate-400">Crear nueva contraseña</p>
       <label className="mb-2 block text-sm text-slate-300">Nueva contraseña</label>
@@ -36,7 +66,7 @@ export default function ResetPasswordPage() {
       <input type="password" required minLength={10} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} className="mb-5 w-full rounded-lg border border-slate-700 bg-[#080e19] p-3 text-white" />
       {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
       {message && <p role="status" className="mb-4 text-sm text-emerald-300">{message}</p>}
-      <button disabled={loading} className="w-full rounded-lg bg-blue-600 p-3 font-semibold disabled:opacity-50">{loading ? "Actualizando…" : "Guardar contraseña"}</button>
-    </form>
+      <button disabled={loading} className="w-full rounded-lg bg-blue-600 p-3 font-semibold disabled:opacity-50">{loading?"Actualizando…":"Guardar contraseña"}</button>
+    </form>}
   </main>;
 }
