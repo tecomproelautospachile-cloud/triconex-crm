@@ -16,15 +16,26 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setLoading(true);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setError("Correo o contraseña incorrectos.");
+
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (error) {
+        setError("Correo o contraseña incorrectos.");
+        return;
+      }
+
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setError("No pudimos conectar con el sistema. Intenta nuevamente.");
+    } finally {
       setLoading(false);
-      return;
     }
-    router.replace("/");
-    router.refresh();
   }
 
   return (
@@ -34,8 +45,8 @@ export default function LoginPage() {
           <h1 className="text-3xl font-bold tracking-widest text-white">TRICONEX CRM</h1>
           <p className="mt-2 text-sm text-slate-400">Acceso al sistema</p>
         </div>
-        <label className="mb-2 block text-sm text-slate-300">Usuario (correo principal)</label>
-        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="correo@triconex.cl" className="mb-5 w-full rounded-lg border border-slate-700 bg-[#080e19] p-3 text-white outline-none focus:border-blue-500" autoComplete="username" />
+        <label className="mb-2 block text-sm text-slate-300">Correo del administrador</label>
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo autorizado" className="mb-5 w-full rounded-lg border border-slate-700 bg-[#080e19] p-3 text-white outline-none focus:border-blue-500" autoComplete="username" />
         <label className="mb-2 block text-sm text-slate-300">Contraseña</label>
         <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mb-5 w-full rounded-lg border border-slate-700 bg-[#080e19] p-3 text-white outline-none focus:border-blue-500" autoComplete="current-password" />
         {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
