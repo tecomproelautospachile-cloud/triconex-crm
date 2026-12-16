@@ -15,20 +15,50 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const check = () => { const url = new URL(window.location.href); const hash = new URLSearchParams(url.hash.replace(/^#/, "")); setRecovery(hash.has("access_token") || hash.get("type") === "recovery" || url.searchParams.has("code") || url.searchParams.get("type") === "recovery"); };
-    check();
+    let active = true;
     const supabase = createClient();
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+      if (active && event === "PASSWORD_RECOVERY") setRecovery(true);
     });
-    return () => listener.subscription.unsubscribe();
+
+    async function initializeRecovery() {
+      const url = new URL(window.location.href);
+      const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+      const code = url.searchParams.get("code");
+
+      if (code) {
+        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+        if (!active) return;
+        if (exchangeError) {
+          setError("El enlace de recuperación venció o ya fue utilizado. Solicita uno nuevo desde esta pantalla.");
+          setRecovery(false);
+          return;
+        }
+        url.searchParams.delete("code");
+        window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+        setRecovery(true);
+        return;
+      }
+
+      if (hash.has("access_token") || hash.get("type") === "recovery" || url.searchParams.get("type") === "recovery") {
+        const { data } = await supabase.auth.getSession();
+        if (!active) return;
+        if (data.session) setRecovery(true);
+      }
+    }
+
+    void initializeRecovery();
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   async function requestReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setMessage(""); setLoading(true);
     const supabase = createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: "https://triconex-l53c6ajwy-tecomproelautospachile-9245.vercel.app/reset-password",
+      redirectTo: window.location.origin + "/reset-password",
     });
     setLoading(false);
     if (error) { setError("No se pudo enviar el correo. Intenta nuevamente."); return; }
