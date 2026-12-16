@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -66,9 +67,25 @@ export async function POST(request: Request) {
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !serviceKey) return response({ error: "Formulario no configurado." }, 503);
 
+    const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const clientIp = request.headers.get("x-real-ip")?.trim() || forwarded;
+    if (!clientIp) return response({ error: "No pudimos validar la solicitud. Intenta nuevamente." }, 503);
+    const fingerprint = createHmac("sha256", serviceKey).update(clientIp).digest("hex");
+
     const supabase = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
+    const { data: allowed, error: rateError } = await supabase.rpc("triconex_check_lead_rate_limit", {
+      p_fingerprint: fingerprint,
+    });
+    if (rateError) {
+      console.error("TRICONEX rate limit check failed:", rateError.code ?? "unknown");
+      return response({ error: "No pudimos validar la solicitud. Intenta nuevamente más tarde." }, 503);
+    }
+    if (allowed !== true) {
+      return response({ error: "Has enviado varias solicitudes. Espera 10 minutos antes de intentarlo nuevamente." }, 429);
+    }
+
     const { data, error } = await supabase.rpc("triconex_register_lead", {
       p_name: name,
       p_phone: phone,
@@ -80,7 +97,6 @@ export async function POST(request: Request) {
       p_notes: notes,
     });
     if (error) {
-      // Keep provider details in server logs only.
       console.error("TRICONEX lead registration failed:", error.code ?? "unknown");
       return response({ error: "No pudimos registrar la solicitud. Intenta nuevamente más tarde." }, 500);
     }
