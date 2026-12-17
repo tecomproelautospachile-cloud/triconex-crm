@@ -2,7 +2,7 @@ name: CRM CI
 
 on:
   push:
-    branches: ["fix/triconex-crm-hardening"]
+    branches: ["main", "fix/triconex-crm-hardening"]
   pull_request:
     branches: ["main"]
 
