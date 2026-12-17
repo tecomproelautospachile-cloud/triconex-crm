@@ -31,7 +31,23 @@ export default function CapturePage() {
     const incomingCampaignId = params.get("campaign_id") || "";
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incomingCampaignId)) setCampaignId(incomingCampaignId);
     const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
-    const campaignSource = sourceFromUrl(rawSource) ?? f.source;
+    const campaignSource = sourceFromUrl(rawSource);
+    if (campaignSource) setF((previous) => ({ ...previous, source: campaignSource }));
+  }, []);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    setCode("");
+    setContact(null);
+    try {
+      if (!publishableKey || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+        throw new Error("Formulario temporalmente no disponible. Intenta más tarde.");
+      }
+      const params = new URLSearchParams(window.location.search);
+      const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
+      const campaignSource = sourceFromUrl(rawSource) ?? f.source;
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: publishableKey },
