@@ -58,7 +58,8 @@ export default function ResetPasswordPage() {
     event.preventDefault(); setError(""); setMessage(""); setLoading(true);
     const supabase = createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin + "/reset-password",
+      // Always return to the deployed CRM, even when a reset is requested from localhost.
+      redirectTo: "https://triconex-crm.vercel.app/reset-password",
     });
     setLoading(false);
     if (error) { setError("No se pudo enviar el correo. Intenta nuevamente."); return; }
