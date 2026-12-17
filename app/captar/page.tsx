@@ -1,8 +1,10 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const endpoint = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/triconex-lead-intake`;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+
+type Contact = { name: string; whatsapp: string; url: string };
 
 export default function CapturePage() {
   const [f, setF] = useState({
@@ -13,6 +15,15 @@ export default function CapturePage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [code, setCode] = useState("");
+  const [contact, setContact] = useState<Contact | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
+    const source = rawSource.includes("facebook") || rawSource === "fb" ? "facebook"
+      : rawSource.includes("instagram") || rawSource === "ig" ? "instagram" : "";
+    if (source) setF((previous) => ({ ...previous, source }));
+  }, []);
 
   const change = (key: keyof typeof f, value: string) => setF((previous) => ({ ...previous, [key]: value }));
 
@@ -21,6 +32,7 @@ export default function CapturePage() {
     setBusy(true);
     setMessage("");
     setCode("");
+    setContact(null);
     try {
       if (!publishableKey || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
         throw new Error("Formulario temporalmente no disponible. Intenta más tarde.");
@@ -32,8 +44,14 @@ export default function CapturePage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "No se pudo registrar.");
-      setCode(result.lead_code || "");
-      setMessage("¡Solicitud recibida! Un ejecutivo TRICONEX se pondrá en contacto contigo.");
+      const leadCode = typeof result.lead_code === "string" ? result.lead_code : "";
+      setCode(leadCode);
+      setMessage("¡Solicitud recibida y registrada en TRICONEX! Tu solicitud quedó enrutada según la disponibilidad del equipo.");
+      const number = typeof result.whatsapp_number === "string" ? result.whatsapp_number.replace(/\D/g, "") : "";
+      if (number.length >= 8) {
+        const text = `Hola, soy ${f.name}. Acabo de enviar una solicitud TRICONEX. Código: ${leadCode}. Teléfono: ${f.phone}. Servicio: ${f.service_type}. Marca: ${f.brand}. Comuna: ${f.comuna || "No indicada"}. ¿Me pueden ayudar, por favor?`;
+        setContact({ name: result.contact_name || "Equipo TRICONEX", whatsapp: result.whatsapp_number, url: `https://wa.me/${number}?text=${encodeURIComponent(text)}` });
+      }
       setF({
         name: "", phone: "", comuna: "", direccion: "", service_type: "fibra_hogar",
         brand: "claro", source: "otro", notes: "", website: "",
@@ -99,7 +117,17 @@ export default function CapturePage() {
           <button disabled={busy} className="mt-6 w-full rounded-xl bg-blue-600 px-5 py-4 font-bold disabled:opacity-50">
             {busy ? "Enviando…" : "Enviar solicitud"}
           </button>
-          {message && <div className="mt-5 rounded-xl bg-[#080d18] p-4 text-sm">{message}{code && <p className="mt-2 font-semibold text-cyan-300">Código: {code}</p>}</div>}
+          {message && <div className="mt-5 rounded-xl bg-[#080d18] p-4 text-sm">
+            {message}
+            {code && <p className="mt-2 font-semibold text-cyan-300">Código: {code}</p>}
+            {contact && <div className="mt-4 border-t border-white/10 pt-4">
+              <p className="text-slate-300">Contacto asignado: <strong className="text-white">{contact.name}</strong></p>
+              <a href={contact.url} target="_blank" rel="noreferrer" className="mt-3 block rounded-xl bg-emerald-600 px-4 py-3 text-center font-bold text-white">
+                Continuar por WhatsApp con {contact.name}
+              </a>
+              <p className="mt-2 text-xs text-slate-500">Se abrirá WhatsApp con los datos de tu solicitud preparados para enviar.</p>
+            </div>}
+          </div>}
         </form>
         <p className="mt-6 text-center text-xs text-slate-600">TRICONEX · Atención comercial Claro y VTR</p>
       </div>
