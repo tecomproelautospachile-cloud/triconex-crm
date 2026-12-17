@@ -1,320 +1,35 @@
-
 "use client";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/utils/supabase/client";
 
-import { useState } from "react";
-
-type Lead = {
-  id: number;
-  name: string;
-  phone: string;
-  source: string;
-  executive: string;
-  date: string;
-};
-
-const executives = [
-  "Ejecutivo 02", "Ejecutivo 03", "Ejecutivo 04",
-  "Ejecutivo 05", "Ejecutivo 06", "Ejecutivo 07",
-  "Ejecutivo 08", "Ejecutivo 09", "Ejecutivo 10",
-  "Ejecutivo 11",
-];
-
-const admin = "Administrador";
-
-export default function Home() {
-  const [section, setSection] = useState("Resumen");
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [source, setSource] = useState("Facebook");
-  const [notice, setNotice] = useState("");
-  const [nextExecutive, setNextExecutive] = useState(0);
-
-  const adminCount = leads.filter(
-    (lead) => lead.executive === admin
-  ).length;
-
-  const teamCount = leads.length - adminCount;
-
-  function addLead() {
-    if (!name.trim() || !phone.trim()) {
-      setNotice("Completa el nombre y el teléfono.");
-      return;
-    }
-
-    const assigned =
-      leads.length === 0 || adminCount / (leads.length + 1) < 0.3
-        ? admin
-        : executives[nextExecutive];
-
-    const newLead: Lead = {
-      id: Date.now(),
-      name: name.trim(),
-      phone: phone.trim(),
-      source,
-      executive: assigned,
-      date: new Date().toLocaleString("es-CL"),
-    };
-
-    setLeads((previous) => [...previous, newLead]);
-
-    if (assigned !== admin) {
-      setNextExecutive((current) => (current + 1) % executives.length);
-    }
-
-    setName("");
-    setPhone("");
-    setNotice(`Cliente asignado a ${assigned}`);
-  }
-
-  const whatsappMessage = encodeURIComponent(
-    "Hola, soy cliente de TRICONEX. Quisiera recibir información sobre sus servicios."
-  );
-
-  const whatsappLink = `https://wa.me/56966964391?text=${whatsappMessage}`;
-
-  const menu = [
-    "Resumen", "Leads", "Distribución",
-    "Ejecutivos", "WhatsApp", "Configuración",
-  ];
-
-  return (
-    <main className="min-h-screen bg-[#080d18] text-white flex">
-      <aside className="w-64 shrink-0 bg-[#0c1424] border-r border-white/10 p-5 hidden md:flex flex-col">
-        <div className="mb-10">
-          <div className="text-3xl font-black tracking-widest">
-            <span className="text-blue-400">TRI</span>CONEX
-          </div>
-          <div className="text-[10px] tracking-[4px] text-slate-500 mt-2">
-            SMART ROUTING CRM
-          </div>
-        </div>
-
-        <p className="text-xs text-slate-500 uppercase mb-3">
-          Panel principal
-        </p>
-
-        <nav className="space-y-2">
-          {menu.map((item) => (
-            <button
-              key={item}
-              onClick={() => setSection(item)}
-              className={`w-full text-left px-4 py-3 rounded-xl text-sm ${
-                section === item
-                  ? "bg-blue-600 text-white"
-                  : "text-slate-400 hover:bg-white/5"
-              }`}
-            >
-              {item}
-            </button>
-          ))}
-        </nav>
-
-        <div className="mt-auto rounded-xl bg-blue-500/10 border border-blue-400/20 p-4">
-          <p className="text-xs text-blue-300">Regla comercial</p>
-          <p className="font-bold mt-2">30% / 70%</p>
-          <p className="text-xs text-slate-400 mt-1">
-            Administrador y equipo
-          </p>
-        </div>
-      </aside>
-
-      <section className="flex-1 min-w-0 p-5 md:p-9">
-        <header className="flex justify-between items-center gap-4 mb-9">
-          <div>
-            <p className="text-xs text-slate-500">TRICONEX / CRM</p>
-            <h1 className="text-3xl font-bold mt-2">{section}</h1>
-            <p className="text-sm text-slate-400 mt-2">
-              Centro de gestión comercial.
-            </p>
-          </div>
-          <span className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-full px-3 py-2">
-            MODO DEMO
-          </span>
-        </header>
-
-        {section === "Resumen" && (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              {[
-                ["LEADS REGISTRADOS", leads.length],
-                ["ADMINISTRACIÓN", adminCount],
-                ["EQUIPO COMERCIAL", teamCount],
-                ["EJECUTIVOS", 10],
-              ].map(([label, value]) => (
-                <div key={label} className="bg-[#111d30] border border-white/10 rounded-2xl p-5">
-                  <p className="text-xs text-slate-500">{label}</p>
-                  <p className="text-3xl font-bold mt-3">{value}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid lg:grid-cols-2 gap-5 mt-6">
-              <div className="bg-[#111d30] border border-white/10 rounded-2xl p-6">
-                <h2 className="font-bold text-lg">Distribución comercial</h2>
-                <div className="mt-6 text-sm flex justify-between">
-                  <span>Administrador</span>
-                  <span className="text-blue-300">Objetivo 30%</span>
-                </div>
-                <div className="h-3 bg-slate-800 rounded-full mt-2 overflow-hidden">
-                  <div className="h-full bg-blue-500" style={{
-                    width: `${leads.length ? adminCount / leads.length * 100 : 0}%`,
-                  }} />
-                </div>
-                <div className="mt-6 text-sm flex justify-between">
-                  <span>Equipo comercial</span>
-                  <span className="text-cyan-300">Objetivo 70%</span>
-                </div>
-                <div className="h-3 bg-slate-800 rounded-full mt-2 overflow-hidden">
-                  <div className="h-full bg-cyan-400" style={{
-                    width: `${leads.length ? teamCount / leads.length * 100 : 0}%`,
-                  }} />
-                </div>
-              </div>
-
-              <div className="bg-[#111d30] border border-white/10 rounded-2xl p-6">
-                <h2 className="font-bold text-lg">Estado del proyecto</h2>
-                <div className="space-y-4 mt-5 text-sm">
-                  <p>Panel visual: <span className="text-green-400">Activo</span></p>
-                  <p>Registro de prueba: <span className="text-green-400">Activo</span></p>
-                  <p>WhatsApp API: <span className="text-amber-300">Pendiente</span></p>
-                  <p>Base de datos: <span className="text-amber-300">Pendiente</span></p>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-
-        {section === "Leads" && (
-          <div className="space-y-5">
-            <div className="bg-[#111d30] border border-white/10 rounded-2xl p-6">
-              <h2 className="font-bold text-lg">Registrar nuevo cliente</h2>
-              <div className="grid md:grid-cols-2 gap-3 mt-5">
-                <input value={name} onChange={(e) => setName(e.target.value)}
-                  placeholder="Nombre del cliente"
-                  className="bg-[#080d18] border border-white/10 rounded-xl p-3" />
-                <input value={phone} onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Teléfono del cliente"
-                  className="bg-[#080d18] border border-white/10 rounded-xl p-3" />
-                <select value={source} onChange={(e) => setSource(e.target.value)}
-                  className="bg-[#080d18] border border-white/10 rounded-xl p-3">
-                  <option>Facebook</option>
-                  <option>Instagram</option>
-                  <option>TikTok</option>
-                  <option>Otro</option>
-                </select>
-                <button onClick={addLead}
-                  className="bg-blue-600 hover:bg-blue-500 rounded-xl p-3 font-bold">
-                  + Registrar y asignar
-                </button>
-              </div>
-              {notice && <p className="text-sm text-blue-300 mt-4">{notice}</p>}
-            </div>
-
-            <div className="bg-[#111d30] border border-white/10 rounded-2xl p-6 overflow-x-auto">
-              <h2 className="font-bold mb-4">Clientes registrados</h2>
-              <table className="w-full text-sm text-left">
-                <thead className="text-slate-500">
-                  <tr>
-                    <th className="p-3">Cliente</th>
-                    <th className="p-3">Origen</th>
-                    <th className="p-3">Asignado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {leads.map((lead) => (
-                    <tr key={lead.id} className="border-t border-white/10">
-                      <td className="p-3">{lead.name}</td>
-                      <td className="p-3">{lead.source}</td>
-                      <td className="p-3 text-cyan-300">{lead.executive}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {leads.length === 0 && (
-                <p className="text-slate-500 text-sm">Todavía no hay clientes.</p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {section === "Distribución" && (
-          <div className="bg-[#111d30] border border-white/10 rounded-2xl p-6">
-            <h2 className="text-xl font-bold">Regla 30 / 70</h2>
-            <p className="text-slate-400 mt-3 text-sm">
-              Administrador 30%. El 70% restante corresponde a diez ejecutivos.
-            </p>
-            <div className="mt-6 space-y-4">
-              <p className="text-blue-300">Administrador · 30%</p>
-              {executives.map((executive) => (
-                <div key={executive} className="border-b border-white/10 pb-3 flex justify-between">
-                  <span>{executive}</span>
-                  <span className="text-cyan-300">Meta 7%</span>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-amber-300 mt-5">
-              Motor demostrativo, pendiente de persistencia.
-            </p>
-          </div>
-        )}
-
-        {section === "Ejecutivos" && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="bg-[#111d30] border border-white/10 rounded-2xl p-5">
-              <p className="text-xs text-blue-300">ADMINISTRADOR</p>
-              <h3 className="font-bold mt-2">{admin}</h3>
-              <p className="text-sm text-slate-400 mt-3">{adminCount} leads</p>
-            </div>
-            {executives.map((executive) => (
-              <div key={executive} className="bg-[#111d30] border border-white/10 rounded-2xl p-5">
-                <p className="text-xs text-cyan-300">EQUIPO COMERCIAL</p>
-                <h3 className="font-bold mt-2">{executive}</h3>
-                <p className="text-sm text-slate-400 mt-3">
-                  {leads.filter((lead) => lead.executive === executive).length} leads
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {section === "WhatsApp" && (
-          <div className="bg-[#111d30] border border-white/10 rounded-2xl p-7">
-            <h2 className="text-xl font-bold">Prueba de WhatsApp</h2>
-            <p className="text-slate-400 text-sm mt-3">
-              Abre WhatsApp con un mensaje dirigido al número configurado.
-            </p>
-            <div className="mt-6 bg-[#080d18] rounded-xl p-5">
-              <p className="text-slate-400 text-xs">NÚMERO DE PRUEBA</p>
-              <p className="text-xl font-bold mt-2">+56 9 6696 4391</p>
-              <a href={whatsappLink} target="_blank" rel="noopener noreferrer"
-                className="inline-block mt-6 bg-green-600 hover:bg-green-500 rounded-xl px-6 py-3 font-bold">
-                Abrir WhatsApp
-              </a>
-            </div>
-            <p className="text-xs text-amber-300 mt-5">
-              El CRM todavía no recibe automáticamente las conversaciones.
-            </p>
-          </div>
-        )}
-
-        {section === "Configuración" && (
-          <div className="bg-[#111d30] border border-white/10 rounded-2xl p-6">
-            <h2 className="text-xl font-bold">Configuración TRICONEX</h2>
-            <div className="space-y-4 mt-6 text-sm">
-              <p>Participantes: 1 administrador + 10 ejecutivos.</p>
-              <p>Distribución objetivo: 30% / 70%.</p>
-              <p>Canales previstos: Facebook, Instagram y TikTok.</p>
-              <p>WhatsApp Business Platform: pendiente.</p>
-              <p>Base de datos permanente: pendiente.</p>
-            </div>
-          </div>
-        )}
-
-        <footer className="text-xs text-slate-600 text-center mt-10">
-          TRICONEX SMART ROUTING · PROTOTIPO LOCAL
-        </footer>
-      </section>
-    </main>
-  );
+type Executive={id:string;name:string;whatsapp_number:string;is_active:boolean;last_assigned_at:string|null;created_at:string};
+type Lead={id:string;lead_code:string;name:string;phone:string;comuna:string|null;direccion:string|null;service_type:string;brand:string;source:string;status:string;notes:string|null;assignment_type:"admin"|"executive"|"pending";assigned_to_admin:boolean;executive_id:string|null;created_at:string;assigned_at:string|null};
+type Settings={admin_email:string;admin_whatsapp:string|null;admin_percentage:number;executives_percentage:number;week_timezone:string};
+type DashboardStats={total_leads:number;pending_leads:number;weekly_assigned:number;weekly_admin:number;weekly_team:number;executives:{executive_id:string;name:string;is_active:boolean;weekly_leads:number}[]};
+const tabs=["Resumen","Leads","Ejecutivos","Distribución","Configuración"];
+const states:Record<string,string>={nuevo:"Nuevo",pendiente:"Pendiente",contactado:"Contactado",factibilidad_ok:"Factibilidad OK",ingresado:"Ingresado",instalado:"Instalado",caido:"Caído"};
+const services:Record<string,string>={fibra_hogar:"Fibra hogar",movil:"Móvil",duo:"Dúo",trio:"Trío",otro:"Otro"};
+const brands:Record<string,string>={claro:"Claro",vtr:"VTR",otra:"Otra"};
+const date=(v:string|null)=>v?new Intl.DateTimeFormat("es-CL",{dateStyle:"short",timeStyle:"short",timeZone:"America/Santiago"}).format(new Date(v)):"—";
+export default function Home(){
+ const router=useRouter(),db=useMemo(()=>createClient(),[]);
+ const [tab,setTab]=useState("Resumen"),[leads,setLeads]=useState<Lead[]>([]),[execs,setExecs]=useState<Executive[]>([]),[settings,setSettings]=useState<Settings|null>(null),[stats,setStats]=useState<DashboardStats|null>(null),[loading,setLoading]=useState(true),[page,setPage]=useState(0),[leadCount,setLeadCount]=useState(0),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[filter,setFilter]=useState(""),[name,setName]=useState(""),[phone,setPhone]=useState("");
+ const load=useCallback(async()=>{setLoading(true);setError("");let leadsQuery=db.from("leads").select("*",{count:"exact"}).order("created_at",{ascending:false});const term=filter.trim().replace(/[^\p{L}\p{N}\s+-]/gu," ").replace(/\s+/g," ").trim();if(term){const pattern=`%${term}%`;leadsQuery=leadsQuery.or(`name.ilike.${pattern},phone.ilike.${pattern},lead_code.ilike.${pattern},comuna.ilike.${pattern}`)}const [l,e,s,d]=await Promise.all([leadsQuery.range(page*50,page*50+49),db.from("executives").select("*").order("created_at"),db.from("crm_settings").select("admin_email,admin_whatsapp,admin_percentage,executives_percentage,week_timezone").eq("id",1).single(),db.rpc("triconex_dashboard_stats")]);if(l.error||e.error||s.error||d.error)setError(l.error?.message||e.error?.message||s.error?.message||d.error?.message||"Error de carga");else{setLeads((l.data??[]) as Lead[]);setLeadCount(l.count??0);setExecs((e.data??[]) as Executive[]);setSettings(s.data as Settings);setStats(d.data as DashboardStats);}setLoading(false)},[db,page,filter]);
+ useEffect(()=>{const frame=requestAnimationFrame(()=>{void load()});return()=>cancelAnimationFrame(frame)},[load]);
+ const weekly=stats?.weekly_assigned??0,admin=stats?.weekly_admin??0,team=stats?.weekly_team??0,pending=stats?.pending_leads??0;
+ const execMap=new Map(execs.map(x=>[x.id,x.name])),visible=leads;
+ async function addExec(ev:FormEvent){ev.preventDefault();setSaving(true);setError("");const {error}=await db.from("executives").insert({name:name.trim(),whatsapp_number:phone.replace(/\D/g,""),is_active:true});if(error)setError(error.message);else{setName("");setPhone("");setNotice("Ejecutivo agregado.");await load()}setSaving(false)}
+ async function toggle(x:Executive){setSaving(true);const {error}=await db.from("executives").update({is_active:!x.is_active}).eq("id",x.id);if(error)setError(error.message);else{setNotice(x.is_active?"Ejecutivo pausado.":"Ejecutivo activado; se procesará la cola pendiente.");await load()}setSaving(false)}
+ async function status(x:Lead,v:string){const patch:Record<string,string>={status:v};if(v==="contactado")patch.contacted_at=new Date().toISOString();if(v==="ingresado"||v==="instalado")patch.sale_at=new Date().toISOString();const {error}=await db.from("leads").update(patch).eq("id",x.id);if(error)setError(error.message);else{setNotice("Estado actualizado.");await load()}}
+ async function reassign(x:Lead,type:string,executiveId:string|null){setSaving(true);setError("");const {error}=await db.rpc("triconex_admin_reassign_lead",{p_lead_id:x.id,p_assignment_type:type,p_executive_id:executiveId});if(error)setError(error.message);else{setNotice("Asignación actualizada.");await load()}setSaving(false)}
+ async function logout(){await db.auth.signOut();router.replace("/login");router.refresh()}
+ const card="rounded-2xl border border-white/10 bg-[#111d30] p-5",input="w-full rounded-xl border border-white/10 bg-[#080d18] px-3 py-3 text-sm text-white";
+ return <main className="min-h-screen bg-[#080d18] text-white md:flex"><aside className="hidden w-64 shrink-0 flex-col border-r border-white/10 bg-[#0c1424] p-5 md:flex"><div className="mb-10 text-3xl font-black tracking-widest"><span className="text-blue-400">TRI</span>CONEX<p className="mt-2 text-[10px] tracking-[4px] text-slate-500">SMART ROUTING CRM</p></div><nav className="space-y-2">{tabs.map(t=><button key={t} onClick={()=>setTab(t)} className={`w-full rounded-xl px-4 py-3 text-left text-sm ${tab===t?"bg-blue-600":"text-slate-400 hover:bg-white/5"}`}>{t}</button>)}</nav><div className="mt-auto rounded-xl border border-blue-400/20 bg-blue-500/10 p-4"><p className="text-xs text-blue-300">Distribución semanal</p><p className="mt-2 font-bold">{settings?.admin_percentage??30}% / {settings?.executives_percentage??70}%</p><p className="mt-1 text-xs text-slate-400">Lunes 00:00 · Santiago</p></div></aside><section className="min-w-0 flex-1 p-4 md:p-8"><header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-slate-500">TRICONEX / CRM</p><h1 className="mt-2 text-3xl font-bold">{tab}</h1><p className="mt-1 text-sm text-slate-400">Gestión comercial · Claro y VTR</p></div><div className="flex gap-2"><a href="/captar" target="_blank" rel="noreferrer" className="rounded-xl border border-blue-400/30 px-3 py-2 text-sm text-blue-200">Formulario público</a><button onClick={()=>void load()} className="rounded-xl border border-white/10 px-3 py-2 text-sm">Actualizar</button><button onClick={()=>void logout()} className="rounded-xl border border-white/10 px-3 py-2 text-sm text-slate-400">Salir</button></div></header><div className="mb-4 flex gap-2 overflow-x-auto md:hidden">{tabs.map(t=><button key={t} onClick={()=>setTab(t)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm ${tab===t?"bg-blue-600":"bg-white/5"}`}>{t}</button>)}</div>{loading&&<p className="mb-4 text-sm text-slate-400">Cargando datos…</p>}{notice&&<p className="mb-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-300">{notice}</p>}{error&&<p className="mb-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
+ {tab==="Resumen"&&<><div className="grid grid-cols-2 gap-3 xl:grid-cols-5">{[["LEADS",stats?.total_leads??leads.length],["ASIGNADOS ESTA SEMANA",weekly],["ADMINISTRADOR",admin],["EQUIPO",team],["PENDIENTES",pending]].map(([k,v])=><div className={card} key={String(k)}><p className="text-xs text-slate-500">{k}</p><p className="mt-3 text-3xl font-bold">{v}</p></div>)}</div><div className={card+" mt-5"}><h2 className="font-bold">Distribución real de esta semana</h2><p className="mt-4 text-sm">Administrador · {weekly?Math.round(admin/weekly*100):0}% (objetivo {settings?.admin_percentage??30}%)</p><div className="mt-2 h-3 rounded-full bg-slate-800"><div className="h-3 rounded-full bg-blue-500" style={{width:`${weekly?admin/weekly*100:0}%`}}/></div><p className="mt-4 text-sm">Equipo · {weekly?Math.round(team/weekly*100):0}% (objetivo {settings?.executives_percentage??70}%)</p><div className="mt-2 h-3 rounded-full bg-slate-800"><div className="h-3 rounded-full bg-cyan-400" style={{width:`${weekly?team/weekly*100:0}%`}}/></div></div><div className={card+" mt-5"}><h2 className="font-bold">Últimos prospectos</h2>{leads.slice(0,8).map(x=><div key={x.id} className="flex flex-wrap justify-between gap-2 border-t border-white/5 py-3 text-sm"><span>{x.name} <small className="text-slate-500">{x.lead_code}</small></span><span className="text-cyan-300">{x.assignment_type==="admin"?"Administrador":x.assignment_type==="pending"?"Pendiente":execMap.get(x.executive_id??"")??"Ejecutivo"}</span></div>)}</div></>}
+ {tab==="Leads"&&<div className={card}><div className="mb-4 flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">Base de prospectos</h2><p className="mt-1 text-xs text-slate-500">{leadCount.toLocaleString("es-CL")} registros · página {page+1}</p></div><input className={input+" max-w-sm"} placeholder="Buscar nombre, teléfono o código" value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}}/></div><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="text-xs text-slate-500"><tr>{["Cliente / código","Teléfono","Servicio","Marca / origen","Asignado a","Estado","Fecha"].map(x=><th className="p-3" key={x}>{x}</th>)}</tr></thead><tbody>{visible.map(x=><tr key={x.id} className="border-t border-white/5"><td className="p-3">{x.name}<p className="text-xs text-slate-500">{x.lead_code}</p></td><td className="p-3"><a className="text-blue-300" href={`https://wa.me/${x.phone.replace(/\D/g,"")}`}>{x.phone}</a><p className="text-xs text-slate-500">{x.comuna}</p></td><td className="p-3">{services[x.service_type]??x.service_type}</td><td className="p-3">{brands[x.brand]??x.brand}<p className="text-xs text-slate-500">{x.source}</p></td><td className="p-3"><select disabled={saving} className="max-w-48 rounded bg-[#080d18] p-2 text-xs" value={x.assignment_type==="admin"?"admin:":x.assignment_type==="pending"?"pending:":`executive:${x.executive_id??""}`} onChange={e=>{const [kind,id]=e.target.value.split(":");void reassign(x,kind,id||null)}}><option value="admin:">Pedro · Administrador</option><option value="pending:">Sin asignar</option>{execs.map(e=><option key={e.id} value={`executive:${e.id}`} disabled={!e.is_active}>{e.name}{e.is_active?"":" · Pausado"}</option>)}</select></td><td className="p-3"><select className="rounded bg-[#080d18] p-2" value={x.status} onChange={e=>void status(x,e.target.value)}>{Object.entries(states).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td><td className="p-3 text-xs text-slate-400">{date(x.created_at)}</td></tr>)}</tbody></table></div><div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4"><button disabled={page===0||loading} onClick={()=>setPage(v=>Math.max(0,v-1))} className="rounded-lg border border-white/10 px-4 py-2 text-sm disabled:opacity-40">Anterior</button><span className="text-xs text-slate-500">Mostrando {leadCount===0?0:page*50+1}–{Math.min((page+1)*50,leadCount)} de {leadCount}</span><button disabled={(page+1)*50>=leadCount||loading} onClick={()=>setPage(v=>v+1)} className="rounded-lg border border-white/10 px-4 py-2 text-sm disabled:opacity-40">Siguiente</button></div></div>}
+ {tab==="Ejecutivos"&&<><form onSubmit={addExec} className={card}><h2 className="font-bold">Agregar ejecutivo</h2><div className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><input required minLength={2} className={input} placeholder="Nombre" value={name} onChange={e=>setName(e.target.value)}/><input required minLength={8} className={input} placeholder="WhatsApp con código país" value={phone} onChange={e=>setPhone(e.target.value)}/><button disabled={saving} className="rounded-xl bg-blue-600 px-5 py-3 font-bold">Agregar</button></div></form><div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{execs.map(x=><div className={card} key={x.id}><div className="flex justify-between"><b>{x.name}</b><span className={x.is_active?"text-emerald-300":"text-red-300"}>{x.is_active?"Activo":"Pausado"}</span></div><p className="mt-2 text-sm text-slate-400">+{x.whatsapp_number}</p><p className="mt-2 text-xs text-slate-500">Última asignación: {date(x.last_assigned_at)}</p><div className="mt-4 flex gap-2"><a className="rounded border border-white/10 px-3 py-2 text-xs" href={`https://wa.me/${x.whatsapp_number}`} target="_blank" rel="noreferrer">WhatsApp</a><button disabled={saving} onClick={()=>void toggle(x)} className="rounded border border-white/10 px-3 py-2 text-xs">{x.is_active?"Pausar":"Activar"}</button></div></div>)}</div></>}
+ {tab==="Distribución"&&<div className={card}><h2 className="font-bold">Rendimiento semanal por ejecutivo</h2>{execs.map(x=><div key={x.id} className="flex justify-between border-t border-white/5 py-3 text-sm"><span>{x.name} · {x.is_active?"Activo":"Pausado"}</span><b className="text-cyan-300">{stats?.executives.find(v=>v.executive_id===x.id)?.weekly_leads??0} leads</b></div>)}<p className="mt-4 text-xs text-slate-500">El motor SQL aplica 30/70 y desempata por menor asignación semanal y última asignación más antigua.</p></div>}
+ {tab==="Configuración"&&<div className={card}><h2 className="font-bold">Configuración</h2><p className="mt-4">Administrador: {settings?.admin_email??"—"}</p><p className="mt-2">WhatsApp administrador: {settings?.admin_whatsapp??"—"}</p><p className="mt-2">Distribución: {settings?.admin_percentage??30}% / {settings?.executives_percentage??70}%</p><p className="mt-2">Zona horaria: {settings?.week_timezone??"America/Santiago"}</p><p className="mt-2">Inicio semanal: lunes 00:00.</p></div>}
+ </section></main>;
 }
