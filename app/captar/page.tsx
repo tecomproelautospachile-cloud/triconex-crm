@@ -5,6 +5,12 @@ const endpoint = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/triconex-
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
 
 type Contact = { name: string; whatsapp: string; url: string };
+function sourceFromUrl(value: string): string | null {
+  const source = value.toLowerCase();
+  if (source === "fb" || source.includes("facebook")) return "facebook";
+  if (source === "ig" || source.includes("instagram")) return "instagram";
+  return ["whatsapp", "web", "referido", "otro"].includes(source) ? source : null;
+}
 
 export default function CapturePage() {
   const [f, setF] = useState({
@@ -25,26 +31,7 @@ export default function CapturePage() {
     const incomingCampaignId = params.get("campaign_id") || "";
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incomingCampaignId)) setCampaignId(incomingCampaignId);
     const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
-    const campaignSource = rawSource.includes("facebook") || rawSource === "fb" ? "facebook"
-      : rawSource.includes("instagram") || rawSource === "ig" ? "instagram"
-      : ["whatsapp", "web", "referido", "otro"].includes(rawSource) ? rawSource : "";
-    if (campaignSource) setF((previous) => ({ ...previous, source: campaignSource }));
-  }, []);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage("");
-    setCode("");
-    setContact(null);
-    try {
-      if (!publishableKey || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
-        throw new Error("Formulario temporalmente no disponible. Intenta más tarde.");
-      }
-      const params = new URLSearchParams(window.location.search);
-      const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
-      const campaignSource = rawSource.includes("facebook") || rawSource === "fb" ? "facebook"
-        : rawSource.includes("instagram") || rawSource === "ig" ? "instagram" : f.source;
+    const campaignSource = sourceFromUrl(rawSource) ?? f.source;
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: publishableKey },
