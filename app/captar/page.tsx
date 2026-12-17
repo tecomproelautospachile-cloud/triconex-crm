@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const endpoint = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/triconex-lead-intake`;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
@@ -18,6 +18,14 @@ export default function CapturePage() {
   const [contact, setContact] = useState<Contact | null>(null);
 
   const change = (key: keyof typeof f, value: string) => setF((previous) => ({ ...previous, [key]: value }));
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
+    const campaignSource = rawSource.includes("facebook") || rawSource === "fb" ? "facebook"
+      : rawSource.includes("instagram") || rawSource === "ig" ? "instagram" : "";
+    if (campaignSource) setF((previous) => ({ ...previous, source: campaignSource }));
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
