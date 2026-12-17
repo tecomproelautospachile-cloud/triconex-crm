@@ -58,7 +58,7 @@ export default function CapturePage() {
       }
       setF({
         name: "", phone: "", comuna: "", direccion: "", service_type: "fibra_hogar",
-        brand: "claro", source: "otro", notes: "", website: "",
+        brand: "claro", source: campaignSource, notes: "", website: "",
       });
       setConsent(false);
     } catch (error) {
