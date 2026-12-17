@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 const endpoint = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/triconex-lead-intake`;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
@@ -17,14 +17,6 @@ export default function CapturePage() {
   const [code, setCode] = useState("");
   const [contact, setContact] = useState<Contact | null>(null);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
-    const source = rawSource.includes("facebook") || rawSource === "fb" ? "facebook"
-      : rawSource.includes("instagram") || rawSource === "ig" ? "instagram" : "";
-    if (source) setF((previous) => ({ ...previous, source }));
-  }, []);
-
   const change = (key: keyof typeof f, value: string) => setF((previous) => ({ ...previous, [key]: value }));
 
   async function submit(event: FormEvent) {
@@ -37,10 +29,14 @@ export default function CapturePage() {
       if (!publishableKey || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
         throw new Error("Formulario temporalmente no disponible. Intenta más tarde.");
       }
+      const params = new URLSearchParams(window.location.search);
+      const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
+      const campaignSource = rawSource.includes("facebook") || rawSource === "fb" ? "facebook"
+        : rawSource.includes("instagram") || rawSource === "ig" ? "instagram" : f.source;
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: publishableKey },
-        body: JSON.stringify({ ...f, consent }),
+        body: JSON.stringify({ ...f, source: campaignSource, consent }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "No se pudo registrar.");
