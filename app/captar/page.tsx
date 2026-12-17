@@ -12,6 +12,7 @@ export default function CapturePage() {
     service_type: "fibra_hogar", brand: "claro", source: "otro", notes: "", website: "",
   });
   const [consent, setConsent] = useState(false);
+  const [campaignId, setCampaignId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [code, setCode] = useState("");
@@ -21,6 +22,8 @@ export default function CapturePage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const incomingCampaignId = params.get("campaign_id") || "";
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incomingCampaignId)) setCampaignId(incomingCampaignId);
     const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
     const campaignSource = rawSource.includes("facebook") || rawSource === "fb" ? "facebook"
       : rawSource.includes("instagram") || rawSource === "ig" ? "instagram" : "";
@@ -44,7 +47,7 @@ export default function CapturePage() {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: publishableKey },
-        body: JSON.stringify({ ...f, source: campaignSource, consent }),
+        body: JSON.stringify({ ...f, source: campaignSource, consent, campaign_id: campaignId || null }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "No se pudo registrar.");
