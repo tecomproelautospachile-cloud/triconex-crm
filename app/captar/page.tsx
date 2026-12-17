@@ -26,7 +26,8 @@ export default function CapturePage() {
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incomingCampaignId)) setCampaignId(incomingCampaignId);
     const rawSource = (params.get("utm_source") || params.get("source") || "").toLowerCase();
     const campaignSource = rawSource.includes("facebook") || rawSource === "fb" ? "facebook"
-      : rawSource.includes("instagram") || rawSource === "ig" ? "instagram" : "";
+      : rawSource.includes("instagram") || rawSource === "ig" ? "instagram"
+      : ["whatsapp", "web", "referido", "otro"].includes(rawSource) ? rawSource : "";
     if (campaignSource) setF((previous) => ({ ...previous, source: campaignSource }));
   }, []);
 
