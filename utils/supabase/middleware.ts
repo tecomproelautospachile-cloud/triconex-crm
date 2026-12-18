@@ -26,8 +26,9 @@ export async function updateSession(request: NextRequest) {
     const { data } = await db.from("crm_settings").select("id").eq("id", 1).maybeSingle();
     isAdmin = data?.id === 1;
   }
-  if ((path === "/login" && !isAdmin) || (path !== "/login" && isAdmin)) {
-    if (path !== "/login") return response;
+  if (path === "/login" && !isAdmin) return response;
+  if (path !== "/login" && isAdmin) return response;
+  if (path === "/login" && isAdmin) {
     const redirect = NextResponse.redirect(new URL("/", request.url));
     response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
     return redirect;
